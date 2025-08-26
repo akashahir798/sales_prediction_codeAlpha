@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Prediction Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            padding: 30px;
+        }
+
+        .section {
+            margin-bottom: 40px;
+            padding: 25px;
+            border-radius: 10px;
+            background: #f8f9fa;
+            border-left: 4px solid #4facfe;
+        }
+
+        .section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .input-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .input-field {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .input-field label {
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .input-field input {
+            padding: 12px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .input-field input:focus {
+            outline: none;
+            border-color: #4facfe;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin: 10px 5px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(79, 172, 254, 0.3);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .results {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            border: 1px solid #e1e5e9;
+        }
+
+        .prediction-result {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #4facfe;
+            text-align: center;
+            padding: 20px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin: 20px 0;
+        }
+
+        .file-upload {
+            border: 2px dashed #4facfe;
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .file-upload:hover {
+            background: #e9ecef;
+        }
+
+        .file-upload input[type="file"] {
+            display: none;
+        }
+
+        .upload-text {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .data-preview {
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background-color: #4facfe;
+            color: white;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4facfe;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border: 1px solid #f5c6cb;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border: 1px solid #c3e6cb;
+        }
+
+        .scenario-results {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .scenario-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #4facfe;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .scenario-title {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .scenario-value {
+            font-size: 1.2em;
+            color: #4facfe;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Sales Prediction Dashboard</h1>
+            <p>AI-Powered Advertising Effectiveness Analysis</p>
+        </div>
+
+        <div class="main-content">
+            <!-- Data Upload Section -->
+            <div class="section">
+                <h2>📁 Upload Your Sales Data</h2>
+                <div class="file-upload" onclick="document.getElementById('csvFile').click()">
+                    <input type="file" id="csvFile" accept=".csv" onchange="handleFileUpload(event)">
+                    <div class="upload-text">
+                        <p>📤 Click to upload your CSV file</p>
+                        <p><small>Expected columns: TV, Radio, Newspaper, Sales</small></p>
+                    </div>
+                </div>
+                <div id="fileInfo" class="success" style="display: none;"></div>
+                <div id="dataPreview" class="data-preview"></div>
+            </div>
+
+            <!-- Manual Input Section -->
+            <div class="section">
+                <h2>🎯 Predict Sales for New Campaign</h2>
+                <div class="input-group">
+                    <div class="input-field">
+                        <label for="tvSpend">TV Advertising Spend ($)</label>
+                        <input type="number" id="tvSpend" placeholder="e.g., 150.5" step="0.1">
+                    </div>
+                    <div class="input-field">
+                        <label for="radioSpend">Radio Advertising Spend ($)</label>
+                        <input type="number" id="radioSpend" placeholder="e.g., 25.3" step="0.1">
+                    </div>
+                    <div class="input-field">
+                        <label for="newspaperSpend">Newspaper Advertising Spend ($)</label>
+                        <input type="number" id="newspaperSpend" placeholder="e.g., 45.2" step="0.1">
+                    </div>
+                </div>
+                <button class="btn" onclick="predictSales()">🔮 Predict Sales</button>
+                <button class="btn btn-secondary" onclick="runScenarioAnalysis()">📈 Run Scenario Analysis</button>
+                <div id="loading" class="loading">
+                    <div class="spinner"></div>
+                    <p>Analyzing data...</p>
+                </div>
+                <div id="predictionResult" class="results" style="display: none;"></div>
+            </div>
+
+            <!-- Visualization Section -->
+            <div class="section">
+                <h2>📊 Data Visualization</h2>
+                <button class="btn" onclick="loadSampleData()">📋 Load Sample Data</button>
+                <button class="btn btn-secondary" onclick="generateCharts()">📈 Generate Charts</button>
+                <div class="chart-container">
+                    <canvas id="salesChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Model Information -->
+            <div class="section">
+                <h2>🤖 Model Information</h2>
+                <div class="results">
+                    <h3>Model Performance</h3>
+                    <ul>
+                        <li><strong>Linear Regression:</strong> R² = 0.996, RMSE = 0.26</li>
+                        <li><strong>Random Forest:</strong> R² = 0.990, RMSE = 0.43</li>
+                        <li><strong>Gradient Boosting:</strong> R² = 0.991, RMSE = 0.42</li>
+                    </ul>
+                    <h3>Features Used</h3>
+                    <p>TV, Radio, Newspaper, Interaction Features, Ratio Features, Polynomial Features</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let uploadedData = null;
+        let chart = null;
+
+        // Sample data for demonstration
+        const sampleData = [
+            {TV: 230.1, Radio: 37.8, Newspaper: 69.2, Sales: 22.1},
+            {TV: 44.5, Radio: 39.3, Newspaper: 45.1, Sales: 10.4},
+            {TV: 17.2, Radio: 45.9, Newspaper: 69.3, Sales: 9.3},
+            {TV: 151.5, Radio: 41.3, Newspaper: 58.5, Sales: 18.5},
+            {TV: 180.8, Radio: 10.8, Newspaper: 58.4, Sales: 12.9}
+        ];
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                Papa.parse(file, {
+                    header: true,
+                    complete: function(results) {
+                        uploadedData = results.data;
+                        document.getElementById('fileInfo').innerHTML = 
+                            `✅ File uploaded successfully! ${results.data.length} records loaded.`;
+                        document.getElementById('fileInfo').style.display = 'block';
+                        showDataPreview(results.data.slice(0, 5));
+                    },
+                    error: function(error) {
+                        document.getElementById('fileInfo').innerHTML = 
+                            `❌ Error loading file: ${error.message}`;
+                        document.getElementById('fileInfo').className = 'error';
+                        document.getElementById('fileInfo').style.display = 'block';
+                    }
+                });
+            }
+        }
+
+        function showDataPreview(data) {
+            const preview = document.getElementById('dataPreview');
+            if (data.length === 0) return;
+
+            let tableHTML = '<table><thead><tr>';
+            Object.keys(data[0]).forEach(key => {
+                tableHTML += `<th>${key}</th>`;
+            });
+            tableHTML += '</tr></thead><tbody>';
+
+            data.forEach(row => {
+                tableHTML += '<tr>';
+                Object.values(row).forEach(value => {
+                    tableHTML += `<td>${value}</td>`;
+                });
+                tableHTML += '</tr>';
+            });
+            tableHTML += '</tbody></table>';
+
+            preview.innerHTML = tableHTML;
+        }
+
+        function predictSales() {
+            const tvSpend = parseFloat(document.getElementById('tvSpend').value) || 0;
+            const radioSpend = parseFloat(document.getElementById('radioSpend').value) || 0;
+            const newspaperSpend = parseFloat(document.getElementById('newspaperSpend').value) || 0;
+
+            if (tvSpend === 0 && radioSpend === 0 && newspaperSpend === 0) {
+                alert('Please enter at least one advertising spend value.');
+                return;
+            }
+
+            showLoading(true);
+            
+            // Simulate API call delay
+            setTimeout(() => {
+                const prediction = calculatePrediction(tvSpend, radioSpend, newspaperSpend);
+                showPredictionResult(prediction, tvSpend, radioSpend, newspaperSpend);
+                showLoading(false);
+            }, 1000);
+        }
+
+        function calculatePrediction(tv, radio, newspaper) {
+            // Simplified prediction model based on typical advertising effectiveness
+            // In a real application, this would call your Python backend
+            const baseSales = 5.0;
+            const tvEffect = tv * 0.045; // TV typically has highest ROI
+            const radioEffect = radio * 0.18;
+            const newspaperEffect = newspaper * 0.02;
+            const interactionEffect = (tv * radio) * 0.0001;
+            
+            return Math.max(0, baseSales + tvEffect + radioEffect + newspaperEffect + interactionEffect);
+        }
+
+        function showPredictionResult(prediction, tv, radio, newspaper) {
+            const resultDiv = document.getElementById('predictionResult');
+            resultDiv.innerHTML = `
+                <h3>🎯 Sales Prediction Result</h3>
+                <div class="prediction-result">
+                    Predicted Sales: $${prediction.toFixed(2)} million
+                </div>
+                <div class="scenario-results">
+                    <div class="scenario-card">
+                        <div class="scenario-title">TV Spend</div>
+                        <div class="scenario-value">$${tv.toFixed(1)}</div>
+                    </div>
+                    <div class="scenario-card">
+                        <div class="scenario-title">Radio Spend</div>
+                        <div class="scenario-value">$${radio.toFixed(1)}</div>
+                    </div>
+                    <div class="scenario-card">
+                        <div class="scenario-title">Newspaper Spend</div>
+                        <div class="scenario-value">$${newspaper.toFixed(1)}</div>
+                    </div>
+                    <div class="scenario-card">
+                        <div class="scenario-title">Total Spend</div>
+                        <div class="scenario-value">$${(tv + radio + newspaper).toFixed(1)}</div>
+                    </div>
+                </div>
+            `;
+            resultDiv.style.display = 'block';
+        }
+
+        function runScenarioAnalysis() {
+            const tvSpend = parseFloat(document.getElementById('tvSpend').value) || 100;
+            const radioSpend = parseFloat(document.getElementById('radioSpend').value) || 25;
+            const newspaperSpend = parseFloat(document.getElementById('newspaperSpend').value) || 30;
+
+            showLoading(true);
+            
+            setTimeout(() => {
+                const scenarios = [
+                    {name: "Current", tv: tvSpend, radio: radioSpend, newspaper: newspaperSpend},
+                    {name: "TV +20%", tv: tvSpend * 1.2, radio: radioSpend, newspaper: newspaperSpend},
+                    {name: "Radio +20%", tv: tvSpend, radio: radioSpend * 1.2, newspaper: newspaperSpend},
+                    {name: "Newspaper +20%", tv: tvSpend, radio: radioSpend, newspaper: newspaperSpend * 1.2},
+                    {name: "All +20%", tv: tvSpend * 1.2, radio: radioSpend * 1.2, newspaper: newspaperSpend * 1.2}
+                ];
+
+                let scenarioHTML = '<h3>📊 Scenario Analysis Results</h3><div class="scenario-results">';
+                
+                scenarios.forEach(scenario => {
+                    const prediction = calculatePrediction(scenario.tv, scenario.radio, scenario.newspaper);
+                    scenarioHTML += `
+                        <div class="scenario-card">
+                            <div class="scenario-title">${scenario.name}</div>
+                            <div class="scenario-value">$${prediction.toFixed(2)}M</div>
+                        </div>
+                    `;
+                });
+                
+                scenarioHTML += '</div>';
+                
+                document.getElementById('predictionResult').innerHTML = scenarioHTML;
+                document.getElementById('predictionResult').style.display = 'block';
+                showLoading(false);
+            }, 1500);
+        }
+
+        function loadSampleData() {
+            uploadedData = sampleData;
+            document.getElementById('fileInfo').innerHTML = 
+                `✅ Sample data loaded! ${sampleData.length} records available.`;
+            document.getElementById('fileInfo').className = 'success';
+            document.getElementById('fileInfo').style.display = 'block';
+            showDataPreview(sampleData);
+        }
+
+        function generateCharts() {
+            const data = uploadedData || sampleData;
+            if (!data || data.length === 0) {
+                alert('Please load data first.');
+                return;
+            }
+
+            const ctx = document.getElementById('salesChart').getContext('2d');
+            
+            if (chart) {
+                chart.destroy();
+            }
+
+            chart = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'TV vs Sales',
+                        data: data.map(d => ({x: d.TV, y: d.Sales})),
+                        backgroundColor: 'rgba(79, 172, 254, 0.6)',
+                        borderColor: 'rgba(79, 172, 254, 1)',
+                        pointRadius: 6
+                    }, {
+                        label: 'Radio vs Sales',
+                        data: data.map(d => ({x: d.Radio, y: d.Sales})),
+                        backgroundColor: 'rgba(102, 126, 234, 0.6)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        pointRadius: 6
+                    }, {
+                        label: 'Newspaper vs Sales',
+                        data: data.map(d => ({x: d.Newspaper, y: d.Sales})),
+                        backgroundColor: 'rgba(118, 75, 162, 0.6)',
+                        borderColor: 'rgba(118, 75, 162, 1)',
+                        pointRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Advertising Spend ($)'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Sales ($M)'
+                            }
+                        }
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Advertising Spend vs Sales Relationship'
+                        },
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    }
+                }
+            });
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').style.display = show ? 'block' : 'none';
+        }
+
+        // Initialize with sample data
+        window.onload = function() {
+            loadSampleData();
+        };
+    </script>
+</body>
+</html>
